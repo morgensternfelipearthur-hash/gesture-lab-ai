@@ -32,4 +32,10 @@ export async function importMesh(name: string, data: ArrayBuffer): Promise<GNode
   const b = bounds(new Float32Array(pos)), k = 1 / (Math.max(...b.max.map((x, i) => x - b.min[i])) || 1); for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (b.min[i % 3] + b.max[i % 3]) / 2) * k; const mesh: MeshData = weld(pos, null);
   return makePart('cube', { name: name.replace(/\.[^.]+$/, '').slice(0, 40), mesh, material: 'clay', color: '#c9d6ff', scale: [0.45, 0.45, 0.45] });
 }
-export function download(b: Blob, name: string): void { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+type Host = { use(n: 'downloads'): Promise<{ save(f: { filename: string; data: Blob }): Promise<unknown> } | null> };
+/** Link comum no site; dentro de uma página do Claude, o navegador bloqueia o link e o salvamento passa pelo visualizador. */
+export async function download(b: Blob, name: string): Promise<void> {
+  const host = (globalThis as { claude?: Host }).claude;
+  if (host?.use) { const d = await host.use('downloads'); if (d) { try { await d.save({ filename: name, data: b }); } catch (e) { console.warn('Download não concluído', e); } return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
