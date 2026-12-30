@@ -6,7 +6,7 @@ Laboratório de interação por gestos que roda no navegador com uma webcam comu
 | --- | --- |
 | **Air Strings** | Cordas criadas no ar com duas pinças e tocadas com os dedos. Som por síntese Karplus‑Strong, sem amostras. |
 | **Holographic Objects** | Objetos 3D de luz criados, girados, escalados, arremessados e combinados com as mãos. |
-| **Biometric Vision** | Ossos, crânio e malha facial ilustrativos que acompanham o corpo, com janelas abertas por pinça. |
+| **GENESIS** | Oficina 3D: construir peças, esculpir a malha, formar partículas e montar mecanismos que funcionam, na mesma cena. |
 
 ## Rodar no computador
 
@@ -30,17 +30,30 @@ Use Chrome ou Edge atualizado no computador. Firefox e Safari têm caminhos de r
 
 ## Gestos
 
-| Gesto | Air Strings | Holographic Objects | Biometric Vision |
-| --- | --- | --- | --- |
-| Pinça com as duas mãos | Cria uma corda entre elas | Cria um objeto; distância = tamanho, inclinação = rotação | |
-| Pinça com uma mão | Move a corda ou estica pela ponta | Move e gira o objeto | Arrasta para abrir janela; no canto, redimensiona |
-| Fechar a mão | | Agarra o objeto | Move a janela |
-| Passar o dedo esticado | Toca a corda | | |
-| Deslizar a palma aberta | | Troca a próxima forma | |
-| Um objeto em cada mão, sobrepostos | | Combina os dois | |
-| Soltar na faixa vermelha embaixo | Exclui | Exclui | Exclui |
+| Gesto | Air Strings | Holographic Objects |
+| --- | --- | --- |
+| Pinça com as duas mãos | Cria uma corda entre elas | Cria um objeto; distância = tamanho, inclinação = rotação |
+| Pinça com uma mão | Move a corda ou estica pela ponta | Move e gira o objeto |
+| Fechar a mão | | Agarra o objeto |
+| Passar o dedo esticado | Toca a corda | |
+| Deslizar a palma aberta | | Troca a próxima forma |
+| Um objeto em cada mão, sobrepostos | | Combina os dois |
+| Soltar na faixa vermelha embaixo | Exclui | Exclui |
 
-Teclas: `1` `2` `3` trocam de experiência, `C` modo cinema, `F` tela cheia, `S` configurações, `Esc` volta.
+### GENESIS
+
+| Ferramenta | Com as mãos | O que faz |
+| --- | --- | --- |
+| Construir | Pinça dupla no vazio cria; pinça move; pinça dupla na peça escala e gira | Biblioteca de peças, encaixe com prévia, espelho, séries, grupos, união, subtração e interseção |
+| Esculpir | Uma mão pinça a superfície, a outra segura e gira a peça | Nove pincéis que deformam a malha de verdade, com raio, força e simetria |
+| Partículas | Fechar as mãos concentra, abrir expande | Dez formações; "Solidificar" transforma a nuvem em peça editável |
+| Mecanismos | Aproximar engrenagens encaixa e conecta | Relação por número de dentes, motores, limites, molas, pistão; ligar, pausar, avançar um passo e reiniciar |
+
+Apontar com o dedo parado por cerca de um segundo abre o menu radial. Apontar escolhe, pinçar confirma. Mouse e teclado fazem tudo também: arrastar a peça, `Ctrl+Z`/`Ctrl+Y`, `Ctrl+D` duplica, `Ctrl+G` agrupa, `Ctrl+A` seleciona tudo, `Delete` exclui, `Espaço` liga ou pausa o mecanismo.
+
+Projetos ficam salvos no navegador (IndexedDB), com salvamento automático. Exporta GLB, GLTF, OBJ, STL, JSON e PNG; importa GLB, GLTF, OBJ, STL e JSON.
+
+Teclas gerais: `1` `2` `3` trocam de experiência, `C` modo cinema, `F` tela cheia, `S` configurações, `Esc` volta.
 
 ## Testes
 
@@ -68,7 +81,7 @@ As três oferecem HTTPS, que a câmera exige.
 
 - A imagem da câmera nunca sai do navegador, não é gravada e não há reconhecimento de identidade.
 - O MediaPipe Tasks envia métricas de uso ao Google por padrão. Aqui isso é bloqueado em `src/utils/networkGuard.ts` e pela Content‑Security‑Policy.
-- Só cordas e preferências ficam salvas, no armazenamento local do navegador.
+- Ficam salvos só cordas, projetos e preferências, no próprio navegador. Limpar os dados do site apaga tudo: exporte em JSON o que importar.
 
 ## Mais
 

@@ -7,7 +7,7 @@ import type { ExperienceId, Side } from '../types';
 
 export interface HandReadout { side: Side; state: 'tracked' | 'held'; gesture: string; score: number; pinch: number }
 export interface Telemetry extends PerfSnapshot {
-  hands: HandReadout[]; face: boolean; env: EnvironmentReading; quality: string; engine: string; audioLatency: number | null; video: string;
+  hands: HandReadout[]; env: EnvironmentReading; quality: string; engine: string; audioLatency: number | null; video: string;
 }
 export type View = 'home' | 'live' | 'demo';
 export interface LogEntry { id: number; text: string }

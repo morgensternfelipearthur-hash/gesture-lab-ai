@@ -5,7 +5,7 @@ import { syntheticHand } from '../demo/syntheticHand';
 import type { RawHand, VisionFrame } from '../types';
 import { ASPECT, rng } from './helpers';
 
-const frame = (t: number, hands: RawHand[]): VisionFrame => ({ t, aspect: ASPECT, hands, face: null, faceRan: false, handMs: 0, faceMs: 0 });
+const frame = (t: number, hands: RawHand[]): VisionFrame => ({ t, aspect: ASPECT, hands, handMs: 0 });
 
 describe('One Euro Filter', () => {
   it('reduz o tremor de uma mão parada em mais da metade', () => {

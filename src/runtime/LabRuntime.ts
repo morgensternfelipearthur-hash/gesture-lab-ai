@@ -3,9 +3,8 @@ import { meanLuma, readEnvironment } from '../core/calibration/environment';
 import { createLabBus, type LabBus, type LabEvents } from '../core/events/labEvents';
 import { GestureEngine, gestureLabel } from '../core/gestures/GestureEngine';
 import { PerfMonitor, QUALITY, QualityGovernor, type QualityLevel } from '../core/performance/PerfMonitor';
-import { HandTracker, toScene } from '../core/tracking/HandTracker';
+import { HandTracker } from '../core/tracking/HandTracker';
 import { HAND_BONES } from '../core/tracking/handTopology';
-import { OneEuroPoints } from '../core/tracking/OneEuroFilter';
 import { CameraError, CameraSource } from '../core/vision/CameraSource';
 import { VisionEngine } from '../core/vision/VisionEngine';
 import { DEMO_ASPECT, demoFrame } from '../demo/scripts';
@@ -15,7 +14,8 @@ import { useSession } from '../stores/session';
 import { stepsOf, useSettings, type Settings } from '../stores/settings';
 import type { ExperienceId, TrackedHand, VisionFrame } from '../types';
 
-const DEMO_INTERVAL = 1000 / 30, FACE_HOLD = 400;
+const NO_WEBGL = 'Este navegador está sem aceleração gráfica (WebGL 2), necessária para as experiências 3D. Ative a aceleração de hardware nas configurações do navegador.';
+const DEMO_INTERVAL = 1000 / 30;
 
 /**
  * Liga captura → inferência → rastreamento → gestos → experiência → desenho.
@@ -33,7 +33,6 @@ export class LabRuntime {
   private view: Viewport = { width: 1, height: 1, dpr: 1, aspect: DEMO_ASPECT, unit: 1, ox: 0, oy: 0 };
   private governor = new QualityGovernor(); private quality: QualityLevel = QUALITY.medium; private ctx: LabContext;
   private hands: readonly TrackedHand[] = []; private isNew = false; private pendingT: number | null = null;
-  private face = new Float32Array(478 * 3); private faceSeen = -1e9; private faceFilter = new OneEuroPoints(478, 3, 2.5, 14);
   private raf = 0; private last = 0; private lastUi = 0; private lastSlow = 0; private luma: number | null = null; private lumaCtx: CanvasRenderingContext2D | null;
   private demo: { start: number; last: number; loop: number; preview: boolean } | null = null;
   private ro: ResizeObserver; private unsub: () => void; private logId = 0; private switching = 0; private disposed = false;
@@ -67,7 +66,7 @@ export class LabRuntime {
       await this.camera.start(useSettings.getState().cameraId || undefined).catch((e: CameraError) => {
         if (e.kind === 'not-found' && useSettings.getState().cameraId) { useSettings.getState().set({ cameraId: '' }); return this.camera.start(); } throw e;
       });
-      ui.patch({ statusText: 'Carregando os modelos de visão (cerca de 25 MB na primeira vez)' });
+      ui.patch({ statusText: 'Carregando os modelos de visão (cerca de 22 MB na primeira vez)' });
       await Promise.all([audio, this.vision.init(useSettings.getState().delegate)]);
       if (this.disposed) return;
       this.resetTracking(); this.perf.reset(); this.stage.dataset.source = 'camera'; this.resize(); this.vision.start();
@@ -95,21 +94,23 @@ export class LabRuntime {
     useSession.getState().patch({ view: 'home', status: 'idle', cinema: false, settingsOpen: false, calibrating: false, tutorial: false, telemetry: null, log: [], error: null });
     await this.audio.dispose(); await this.startDemo(true);
   }
-  private resetTracking(): void { this.tracker.reset(); this.gestures.reset(); this.hands = []; this.faceSeen = -1e9; this.faceFilter.reset(); this.pendingT = null; }
+  private resetTracking(): void { this.tracker.reset(); this.gestures.reset(); this.hands = []; this.pendingT = null; }
 
   async setExperience(id: ExperienceId, force = false): Promise<void> {
     const ui = useSession.getState(); if (!force && this.experience?.id === id) return;
     const ticket = ++this.switching; ui.patch({ experience: id });
-    this.experience?.dispose(); this.experience = null; this.gestures.reset(); this.vision.wantFace = id === 'biometric-vision';
+    this.experience?.dispose(); this.experience = null; this.gestures.reset();
     if (this.demo) { this.demo.start = performance.now(); this.demo.loop = 0; }
     let next: Experience;
     if (id === 'air-strings') { const s = useSettings.getState(); const a = new AirStrings(this.ctx, { steps: stepsOf(s), root: s.root, octave: s.octave }, !this.demo); a.allFingers = s.allFingers; next = a; }
     else if (id === 'holographic-objects') {
       const { HolographicObjects } = await import('../experiences/holographic-objects/HolographicObjects'); if (ticket !== this.switching || this.disposed) return;
       try { next = new HolographicObjects(this.ctx); ui.patch({ webgl: true }); }
-      catch (e) { console.error(e); ui.patch({ webgl: false, notice: 'Este navegador está sem aceleração gráfica (WebGL 2), necessária para os objetos 3D. Ative a aceleração de hardware nas configurações do navegador.' }); return; }
-    } else { const { BiometricVision } = await import('../experiences/biometric-vision/BiometricVision'); if (ticket !== this.switching || this.disposed) return; next = new BiometricVision(this.ctx); }
-    this.experience = next; this.ctx.changed();
+      catch (e) { console.error(e); ui.patch({ webgl: false, notice: NO_WEBGL }); return; }
+    } else { const { Genesis } = await import('../experiences/genesis/Genesis'); if (ticket !== this.switching || this.disposed) return; 
+      try { next = new Genesis(this.ctx, !this.demo); ui.patch({ webgl: true }); } catch (e) { console.error(e); ui.patch({ webgl: false, notice: NO_WEBGL }); return; }
+    }
+    this.experience = next; if (this.demo) next.demo?.(0); this.ctx.changed();
   }
 
   private applySettings(s: Settings, p?: Settings): void {
@@ -129,20 +130,18 @@ export class LabRuntime {
   private ingest(f: VisionFrame): void {
     if (Math.abs(f.aspect - this.view.aspect) > 1e-3) { this.view.aspect = f.aspect; this.resize(); }
     this.hands = this.tracker.update(f);
-    if (f.face) { const raw = this.faceScratch; toScene(f.face, f.aspect, raw); if (f.t - this.faceSeen > FACE_HOLD) this.faceFilter.reset(); this.faceFilter.filter(raw, this.face, f.t); this.faceSeen = f.t; }
     // Gestos usam o instante de captura; a cena usa o mesmo relógio.
     this.gestures.update(this.hands, f.t);
     const now = performance.now();
-    this.experience?.onTracking({ hands: this.hands, isNew: true, face: null, now, dt: 0 });
-    if (!this.demo) { this.perf.inference(now, f.handMs, f.faceMs, f.faceRan); this.pendingT = f.t; }
+    this.experience?.onTracking({ hands: this.hands, isNew: true, now, dt: 0 });
+    if (!this.demo) { this.perf.inference(now, f.handMs); this.pendingT = f.t; }
     this.isNew = true;
   }
-  private faceScratch = new Float32Array(478 * 3);
 
   private stepDemo(now: number): void {
     const d = this.demo!; if (now - d.last < DEMO_INTERVAL) return; d.last = now;
     const s = useSession.getState(), f = demoFrame(s.experience, (now - d.start) / 1000, now);
-    if (f.loop !== d.loop) { d.loop = f.loop; this.experience?.clear(); if (this.experience && 'cycle' in this.experience) (this.experience as unknown as { cycle(n: number): void }).cycle(1); }
+    if (f.loop !== d.loop) { d.loop = f.loop; if (this.experience?.demo) this.experience.demo(f.loop); else this.experience?.clear(); if (this.experience && 'cycle' in this.experience) (this.experience as unknown as { cycle(n: number): void }).cycle(1); }
     this.ingest(f);
   }
 
@@ -153,7 +152,7 @@ export class LabRuntime {
     if (this.demo) this.stepDemo(t0);
     const c = this.c2d, v = this.view;
     c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); c.clearRect(0, 0, v.width, v.height);
-    const face = t0 - this.faceSeen < FACE_HOLD ? this.face : null, input: FrameInput = { hands: this.hands, isNew: this.isNew, face, now: t0, dt };
+    const input: FrameInput = { hands: this.hands, isNew: this.isNew, now: t0, dt };
     this.experience?.frame(input); this.isNew = false;
     this.drawHands(c);
     if (this.pendingT !== null) { this.perf.latency(performance.now() - this.pendingT); this.pendingT = null; }
@@ -162,9 +161,8 @@ export class LabRuntime {
     if (now - this.lastSlow > 1000) { this.lastSlow = now; this.slow(); }
   };
 
-  /** Pontos rastreados e cursor de pinça. Na visão anatômica quem desenha as mãos é a própria experiência. */
+  /** Pontos rastreados e cursor de pinça. */
   private drawHands(c: CanvasRenderingContext2D): void {
-    if (this.experience?.id === 'biometric-vision') return;
     const { unit: u, ox, oy } = this.view, show = useSettings.getState().skeleton || !!this.demo, r = Math.max(1.8, u * 0.0034);
     for (const h of this.hands) {
       const g = this.gestures.gesture(h.slot), p = h.pts; c.save(); c.globalAlpha = h.state === 'held' ? 0.3 : 1; c.lineCap = 'round';
@@ -187,7 +185,7 @@ export class LabRuntime {
     const s = useSession.getState(); if (s.view === 'home') return;
     const st = this.vision.status, q = useSettings.getState().quality;
     s.patch({ telemetry: {
-      ...this.perf.snapshot(), face: performance.now() - this.faceSeen < FACE_HOLD, env: readEnvironment(this.luma, this.hands, this.view.aspect),
+      ...this.perf.snapshot(), env: readEnvironment(this.luma, this.hands, this.view.aspect),
       hands: this.hands.map((h) => { const g = this.gestures.gesture(h.slot); return { side: h.side, state: h.state, gesture: gestureLabel(g), score: h.score, pinch: g.pinchRatio }; }),
       quality: { low: 'baixa', medium: 'média', high: 'alta' }[q === 'auto' ? this.governor.level : q] + (q === 'auto' ? ' (automática)' : ''),
       engine: this.demo ? 'demonstração' : st ? `${st.delegate}, ${st.where === 'worker' ? 'em worker' : 'na thread principal'}` : '',
@@ -201,7 +199,7 @@ export class LabRuntime {
       'hand:found': () => `Mão ${side} encontrada`, 'hand:lost': () => `Mão ${side} saiu`, 'pinch:start': () => `Pinça, mão ${side}`, 'grab:start': () => `Agarrar, mão ${side}`, 'grab:end': () => `Soltar, mão ${side}`,
       'dual:start': () => 'Pinça com as duas mãos', expand: () => 'Expansão', contract: () => 'Contração', rotate: () => `Rotação, mão ${side}`, swipe: () => `Deslize para ${e.direction === 'right' ? 'a direita' : 'a esquerda'}`, 'point:start': () => `Apontando, mão ${side}`,
       'string:created': () => `Corda criada: ${e.note}`, 'string:plucked': () => `Toque a ${e.speed.toFixed(1)} alt/s: ${e.note}`, 'string:deleted': () => 'Corda excluída',
-      'object:created': () => 'Objeto criado', 'object:grabbed': () => 'Objeto agarrado', 'object:combined': () => 'Objetos combinados', 'object:deleted': () => 'Objeto excluído', 'window:created': () => 'Janela criada', 'window:deleted': () => 'Janela excluída',
+      'object:created': () => 'Objeto criado', 'object:grabbed': () => 'Objeto agarrado', 'object:combined': () => 'Objetos combinados', 'object:deleted': () => 'Objeto excluído', 'genesis:created': () => 'Matéria criada', 'genesis:solidified': () => 'Partículas solidificadas', 'genesis:edited': () => (p as LabEvents['genesis:edited']).label, 'genesis:menu': () => ((p as LabEvents['genesis:menu']).open ? 'Menu aberto' : 'Menu fechado'),
     };
     const f = text[type]; if (!f) return;
     const line = f(), prev = useSession.getState().log;

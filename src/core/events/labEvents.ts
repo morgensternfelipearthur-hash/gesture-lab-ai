@@ -33,8 +33,11 @@ export interface LabEvents {
   'object:scaled': { id: number };
   'object:combined': { id: number };
   'object:deleted': { id: number };
-  'window:created': { id: number };
-  'window:deleted': { id: number };
+  'genesis:created': { id: string };
+  'genesis:edited': { label: string };
+  'genesis:menu': { open: boolean };
+  'genesis:solidified': { id: string };
+  'genesis:run': { running: boolean };
 }
 export type LabBus = EventBus<LabEvents>;
 export const createLabBus = (): LabBus => new EventBus<LabEvents>();

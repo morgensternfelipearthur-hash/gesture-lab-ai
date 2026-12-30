@@ -14,13 +14,11 @@ export class VisionEngine {
   onFrame: ((f: VisionFrame) => void) | null = null;
   onError: ((message: string) => void) | null = null;
   status: VisionStatus | null = null;
-  wantFace = false;
-  wantHands = true;
   private worker: Worker | null = null;
   private local: Landmarkers | null = null;
   private busy = false; private id = 0; private running = false; private errors = 0;
   private pending: { t: number; aspect: number } | null = null;
-  private rvfc = 0; private timer = 0; private lastSent = 0; private lastHands = 0; private faceState: 'none' | 'loading' | 'ready' | 'failed' = 'none';
+  private rvfc = 0; private timer = 0; private lastSent = 0; private lastHands = 0;
   private lastMedia = -1;
 
   constructor(private video: HTMLVideoElement, private base: string) {}
@@ -53,10 +51,8 @@ export class VisionEngine {
 
   private onWorker(m: WorkerReply): void {
     if (m.type === 'result') this.deliver(m);
-    else if (m.type === 'face-ready') this.faceState = 'ready';
     else if (m.type === 'error') {
-      if (m.stage === 'face') { this.faceState = 'failed'; this.onError?.('O modelo de rosto não carregou. As mãos continuam funcionando.'); }
-      else { this.busy = false; this.fail(m.message); }
+      { this.busy = false; this.fail(m.message); }
     }
   }
   private fail(message: string): void {
@@ -90,23 +86,15 @@ export class VisionEngine {
     // Frequência adaptativa: sem mãos em cena há 2 s, analisa a ~15 Hz para poupar energia.
     if (now - this.lastHands > 2000 && now - this.lastSent < 62) return;
     this.busy = true; this.lastSent = now;
-    if (this.wantFace && this.faceState === 'none') this.loadFace();
-    const face = this.wantFace && this.faceState === 'ready';
     this.pending = { t, aspect: v.videoWidth / v.videoHeight };
     try {
       if (this.worker) {
         const w = Math.min(INPUT_WIDTH, v.videoWidth), h = Math.round((w * v.videoHeight) / v.videoWidth);
         const bitmap = await createImageBitmap(v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' });
-        this.post({ type: 'frame', id: ++this.id, bitmap, t, hands: this.wantHands, face }, [bitmap]);
-      } else if (this.local) this.deliver(this.local.detect(v, t, this.wantHands, face));
+        this.post({ type: 'frame', id: ++this.id, bitmap, t }, [bitmap]);
+      } else if (this.local) this.deliver(this.local.detect(v, t));
       else this.busy = false;
     } catch (e) { this.busy = false; this.fail(String(e)); }
-  }
-
-  private loadFace(): void {
-    this.faceState = 'loading';
-    if (this.worker) this.post({ type: 'face' });
-    else this.local?.ensureFace().then(() => (this.faceState = 'ready'), () => { this.faceState = 'failed'; this.onError?.('O modelo de rosto não carregou.'); });
   }
 
   private deliver(r: DetectResult): void {
@@ -114,8 +102,8 @@ export class VisionEngine {
     const p = this.pending;
     if (!this.running || !p) return;
     if (r.hands.length) this.lastHands = performance.now();
-    this.onFrame?.({ t: p.t, aspect: p.aspect, hands: r.hands, face: r.face, faceRan: r.faceRan, handMs: r.handMs, faceMs: r.faceMs });
+    this.onFrame?.({ t: p.t, aspect: p.aspect, hands: r.hands, handMs: r.handMs });
   }
 
-  dispose(): void { this.stop(); this.worker?.terminate(); this.worker = null; this.local?.close(); this.local = null; this.status = null; this.faceState = 'none'; }
+  dispose(): void { this.stop(); this.worker?.terminate(); this.worker = null; this.local?.close(); this.local = null; this.status = null; }
 }

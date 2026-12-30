@@ -24,20 +24,14 @@ test('demonstração: objetos são criados, escalados e movidos por gestos', asy
   expect(Math.max(...sizes) - Math.min(...sizes)).toBeGreaterThan(0.1); expect(turned).toBeLessThan(0.995);
   await expect.poll(() => n('object:grabbed'), { timeout: 20_000 }).toBeGreaterThan(0); expect(errs).toEqual([]);
 });
-test('demonstração: visão anatômica abre janela por pinça e arraste', async ({ page }) => {
-  const errs = errors(page); await page.goto('/');
-  await page.getByRole('button', { name: /Biometric/ }).click(); await page.getByRole('button', { name: 'Ver demonstração' }).click(); const n = await count(page);
-  await expect.poll(() => n('window:created'), { timeout: 25_000 }).toBeGreaterThan(0); expect(errs).toEqual([]);
-});
 test('câmera: modelos carregam, inferência roda e nada sai para a rede', async ({ page }) => {
   const external: string[] = [], errs = errors(page);
   page.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) external.push(r.url()); });
   await page.addInitScript(() => localStorage.setItem('gesture-lab:settings', JSON.stringify({ delegate: 'CPU' })));
-  await page.goto('/'); await page.getByRole('button', { name: /Biometric/ }).click(); await page.getByRole('button', { name: 'Ligar câmera' }).click();
+  await page.goto('/'); await page.getByRole('button', { name: 'Ligar câmera' }).click();
   await expect(page.locator('.telemetry')).toBeVisible({ timeout: 60_000 });
   const snap = () => page.evaluate(() => ({ ...(window as any).__lab.perf.snapshot(), where: (window as any).__lab.vision.status }));
   await expect.poll(async () => (await snap()).handMs, { timeout: 30_000 }).toBeGreaterThan(0);
-  await expect.poll(async () => (await snap()).faceMs, { timeout: 30_000 }).toBeGreaterThan(0);
   expect((await snap()).where).toEqual({ where: 'worker', delegate: 'CPU' });
   await page.waitForTimeout(3000); expect(external).toEqual([]); expect(errs).toEqual([]);
   await page.getByRole('button', { name: 'Pular' }).click(); await page.getByRole('button', { name: 'Encerrar câmera e som' }).click();

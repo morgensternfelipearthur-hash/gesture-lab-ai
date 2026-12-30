@@ -25,7 +25,6 @@ export function TelemetryPanel() {
         <div><dt>Latência</dt><dd title="Da captura do quadro até o desenho que usa o resultado. Mediana.">{t.latencyMs === null ? 'medindo' : `${n0(t.latencyMs)} ms`}</dd></div></>}
       <div><dt>Mãos</dt><dd>{t.hands.filter((h) => h.state === 'tracked').length}</dd></div>
       {t.hands.map((h, i) => <div key={i} className={h.state}><dt>{h.side === 'right' ? 'Direita' : 'Esquerda'}</dt><dd>{h.state === 'held' ? 'sem sinal' : h.gesture}</dd></div>)}
-      {t.face && <div><dt>Rosto</dt><dd>{demo ? 'sintético' : 'detectado'}</dd></div>}
     </dl>
     {log.length > 0 && <ol>{log.map((l) => <li key={l.id}>{l.text}</li>)}</ol>}
   </aside>;
@@ -57,7 +56,7 @@ export function SettingsPanel() {
     <Toggle label="Mostrar painel de rastreamento" on={s.panel} onChange={(panel) => s.set({ panel })} />
     {t && <><h3>Medições</h3><dl className="facts">
       <div><dt>Quadro mais lento (95%)</dt><dd>{n0(t.frameP95)} ms</dd></div><div><dt>Trabalho por quadro</dt><dd>{t.workMs.toFixed(1)} ms</dd></div>
-      {t.latencyP95 !== null && <div><dt>Latência (95%)</dt><dd>{n0(t.latencyP95)} ms</dd></div>}{t.faceMs > 0 && <div><dt>Inferência do rosto</dt><dd>{n0(t.faceMs)} ms</dd></div>}
+      {t.latencyP95 !== null && <div><dt>Latência (95%)</dt><dd>{n0(t.latencyP95)} ms</dd></div>}
       {t.audioLatency !== null && <div><dt>Saída de áudio</dt><dd>{n0(t.audioLatency)} ms</dd></div>}<div><dt>Qualidade em uso</dt><dd>{t.quality}</dd></div>
       <div><dt>Motor</dt><dd>{t.engine}</dd></div>{t.video && <div><dt>Vídeo</dt><dd>{t.video}</dd></div>}</dl></>}
     <button type="button" className="quiet" onClick={() => s.reset()}>Restaurar padrões</button>

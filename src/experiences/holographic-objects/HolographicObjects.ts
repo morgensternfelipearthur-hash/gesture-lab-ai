@@ -20,7 +20,6 @@ const HUES = [190, 215, 268, 318, 22, 172];
 
 export class HolographicObjects implements Experience {
   readonly id = 'holographic-objects' as const;
-  readonly wantsFace = false;
   readonly objects = new Map<number, HoloObject>();
   kind: ShapeKind = 'cube';
   hue: number | null = null;

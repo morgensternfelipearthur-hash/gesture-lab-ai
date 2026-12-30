@@ -9,7 +9,7 @@ export function bench(hz = 30) {
   const bus = createLabBus(), gestures = new GestureEngine(bus), tracker = new HandTracker(), events: { type: keyof LabEvents; p: never }[] = [];
   bus.onAny((type, p) => events.push({ type, p: p as never }));
   let t = 1000;
-  const step = (poses: HandPose[]) => { t += 1000 / hz; const hands = tracker.update({ t, aspect: ASPECT, hands: poses.map((p) => syntheticHand(p, ASPECT)), face: null, faceRan: false, handMs: 0, faceMs: 0 }); gestures.update(hands, t); return hands; };
+  const step = (poses: HandPose[]) => { t += 1000 / hz; const hands = tracker.update({ t, aspect: ASPECT, hands: poses.map((p) => syntheticHand(p, ASPECT)), handMs: 0 }); gestures.update(hands, t); return hands; };
   const run = (seconds: number, f: (u: number) => HandPose[]) => { const n = Math.round(seconds * hz); let h = step(f(0)); for (let i = 1; i <= n; i++) h = step(f(i / n)); return h; };
   return { bus, gestures, tracker, events, step, run, count: (k: keyof LabEvents) => events.filter((e) => e.type === k).length, now: () => t };
 }

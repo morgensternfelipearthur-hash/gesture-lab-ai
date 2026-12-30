@@ -19,7 +19,6 @@ const REACH_END = 0.055, REACH_BODY = 0.04;
 
 export class AirStrings implements Experience {
   readonly id = 'air-strings' as const;
-  readonly wantsFace = false;
   strings: Live[] = [];
   selected: number | null = null;
   allFingers = true;

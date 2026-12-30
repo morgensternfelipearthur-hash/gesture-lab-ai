@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { Genesis } from '../experiences/genesis/Genesis';
 import { LabProvider, useLab } from '../hooks/useLab';
 import { useSession } from '../stores/session';
 import { useSettings } from '../stores/settings';
@@ -7,6 +8,8 @@ import { Dock } from './Docks';
 import { Home } from './Home';
 import { Calibration, Notices, SettingsPanel, TelemetryPanel, Tutorial } from './Panels';
 import { IconButton } from './ui';
+
+const GenesisUI = lazy(() => import('./genesis/GenesisUI'));
 
 function Live() {
   const lab = useLab(), s = useSession(), panel = useSettings((x) => x.panel), [awake, setAwake] = useState(true);
@@ -32,7 +35,7 @@ function Live() {
       </div>
     </header>
     {s.view === 'demo' && <p className="demo-flag">Demonstração com mãos sintéticas. A câmera está desligada. <button type="button" onClick={() => void lab?.startCamera()}>Ligar câmera</button></p>}
-    {panel && <TelemetryPanel />}
+    {s.experience === 'genesis' ? lab?.experience?.id === 'genesis' && <Suspense><GenesisUI g={lab.experience as Genesis} /></Suspense> : panel && <TelemetryPanel />}
     {s.calibrating ? <Calibration /> : s.tutorial && <Tutorial />}
     <Dock />
     {s.settingsOpen && <SettingsPanel />}

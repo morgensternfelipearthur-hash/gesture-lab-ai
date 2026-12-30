@@ -1,5 +1,5 @@
 export type Side = 'left' | 'right';
-export type ExperienceId = 'air-strings' | 'holographic-objects' | 'biometric-vision';
+export type ExperienceId = 'air-strings' | 'holographic-objects' | 'genesis';
 
 /** Mão como sai do modelo: 21 pontos (x,y,z) normalizados pela imagem, sem espelhamento. */
 export interface RawHand {
@@ -14,12 +14,7 @@ export interface VisionFrame {
   /** Proporção largura/altura da imagem analisada. */
   aspect: number;
   hands: RawHand[];
-  /** 478 pontos faciais (x,y,z), ou null se nenhum rosto foi encontrado. */
-  face: Float32Array | null;
-  /** false quando a etapa facial não rodou neste quadro. */
-  faceRan: boolean;
   handMs: number;
-  faceMs: number;
 }
 
 export interface Vec2 { x: number; y: number }

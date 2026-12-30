@@ -4,7 +4,7 @@ import type { ExperienceId } from '../types';
 export const EXPERIENCES: readonly { id: ExperienceId; name: string; line: string }[] = [
   { id: 'air-strings', name: 'Air Strings', line: 'Estique cordas no ar e toque com os dedos.' },
   { id: 'holographic-objects', name: 'Holographic Objects', line: 'Crie, gire e combine objetos de luz com as mãos.' },
-  { id: 'biometric-vision', name: 'Biometric Vision', line: 'Veja ossos e crânio desenhados sobre o seu corpo.' },
+  { id: 'genesis', name: 'GENESIS', line: 'Construa, esculpa e dê movimento à matéria digital.' },
 ];
 export interface Step { text: string; /** Evento real que conclui o passo. */ until: (keyof LabEvents)[] }
 export const TUTORIAL: Record<ExperienceId, readonly Step[]> = {
@@ -22,9 +22,9 @@ export const TUTORIAL: Record<ExperienceId, readonly Step[]> = {
     { text: 'Com a palma aberta, deslize para o lado para trocar a próxima forma.', until: ['swipe'] },
     { text: 'Segure um objeto em cada mão e sobreponha os dois para combinar.', until: ['object:combined'] },
   ],
-  'biometric-vision': [
-    { text: 'Mostre uma mão para a câmera.', until: ['hand:found', 'open:start', 'pinch:start'] },
-    { text: 'Pince, arraste na diagonal e solte para abrir uma janela. O desenho passa a aparecer só dentro dela.', until: ['window:created'] },
-    { text: 'Pince um canto para redimensionar ou feche a mão dentro da janela para movê-la até a faixa vermelha.', until: ['window:deleted'] },
+  genesis: [
+    { text: 'Junte polegar e indicador nas duas mãos, afaste e solte para materializar uma peça.', until: ['genesis:created'] },
+    { text: 'Pince a peça e mova. Perto de outra, aparece a prévia do encaixe; solte para confirmar.', until: ['genesis:edited'] },
+    { text: 'Aponte só com o indicador e fique parado: o menu radial abre na ponta do dedo. Pince para escolher.', until: ['genesis:menu'] },
   ],
 };

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { INSTRUMENTS } from '../audio/instruments/presets';
 import { AirStrings } from '../experiences/air-strings/AirStrings';
-import type { BioLayers, BiometricVision } from '../experiences/biometric-vision/BiometricVision';
 import type { HolographicObjects } from '../experiences/holographic-objects/HolographicObjects';
 import type { ShapeKind } from '../experiences/holographic-objects/shapes';
 import { useLab } from '../hooks/useLab';
@@ -56,19 +55,10 @@ export function PhysicsSettings({ x }: { x: HolographicObjects }) {
       <Toggle label="Colisões" on={p.collisions} onChange={(collisions) => phys({ collisions })} /></>}</>;
 }
 
-const LAYERS: readonly [keyof BioLayers, string][] = [['bones', 'Ossos'], ['mesh', 'Malha do rosto'], ['points', 'Pontos'], ['boxes', 'Dados'], ['angles', 'Ângulos'], ['scan', 'Varredura']];
-function BioDock({ x }: { x: BiometricVision }) {
-  return <>
-    {LAYERS.map(([k, n]) => <Toggle key={k} label={n} on={x.layers[k]} onChange={(v) => x.setLayer(k, v)} />)}
-    {x.windows.length > 0 && <button type="button" onClick={() => x.clear()}>Fechar janelas ({x.windows.length})</button>}
-    <p className="hint">Ilustração artística. Não é raio‑X nem exame, e não identifica pessoas.</p>
-  </>;
-}
-
 export function Dock() {
   const lab = useLab(); useSession((s) => s.scene); useSettings();
-  const x = lab?.experience; if (!x) return null;
+  const x = lab?.experience; if (!x || x.id === 'genesis') return null;
   return <section className="dock" aria-label="Ferramentas da experiência">
-    {x.id === 'air-strings' ? <StringsDock x={x as AirStrings} /> : x.id === 'holographic-objects' ? <ObjectsDock x={x as HolographicObjects} /> : <BioDock x={x as BiometricVision} />}
+    {x.id === 'air-strings' ? <StringsDock x={x as AirStrings} /> : <ObjectsDock x={x as HolographicObjects} />}
   </section>;
 }

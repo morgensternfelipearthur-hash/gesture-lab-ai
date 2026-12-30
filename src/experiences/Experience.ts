@@ -22,18 +22,18 @@ export interface FrameInput {
   hands: readonly TrackedHand[];
   /** true só no quadro de renderização em que chegou uma medição nova. */
   isNew: boolean;
-  face: Float32Array | null;
   now: number; dt: number;
 }
 
 export interface Experience {
   readonly id: ExperienceId;
-  readonly wantsFace: boolean;
   /** Processa uma medição nova. É chamado depois do motor de gestos. */
   onTracking(input: FrameInput): void;
   /** Avança animações e desenha. */
   frame(input: FrameInput): void;
   resize?(): void;
+  /** Prepara a cena a cada repetição da demonstração. */
+  demo?(loop: number): void;
   clear(): void;
   dispose(): void;
 }

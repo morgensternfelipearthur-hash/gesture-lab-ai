@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AirStrings } from '../experiences/air-strings/AirStrings';
-import { expression, headFrame } from '../experiences/biometric-vision/headFrame';
 import type { LabContext } from '../experiences/Experience';
 import { QUALITY } from '../core/performance/PerfMonitor';
-import { toScene } from '../core/tracking/HandTracker';
-import { syntheticFace } from '../demo/syntheticFace';
 import type { HandPose } from '../demo/syntheticHand';
 import { ASPECT, bench } from './helpers';
 
@@ -12,7 +9,7 @@ function lab(hz = 30) {
   const b = bench(hz), notes: { freq: number; velocity: number }[] = [];
   const ctx = { bus: b.bus, gestures: b.gestures, audio: { pluck: (freq: number, velocity: number) => notes.push({ freq, velocity }), silence() {} }, view: { width: 1600, height: 900, dpr: 1, aspect: ASPECT, unit: 900, ox: 0, oy: 0 }, quality: () => QUALITY.low, changed() {} } as unknown as LabContext;
   const x = new AirStrings(ctx, { steps: [0, 2, 3, 7, 8], root: 0, octave: 2 }, false);
-  const go = (sec: number, f: (u: number) => HandPose[]) => { const n = Math.max(1, Math.round(sec * hz)); for (let i = 0; i <= n; i++) { const h = b.step(f(i / n)); x.onTracking({ hands: h, isNew: true, face: null, now: b.now(), dt: 0 }); } };
+  const go = (sec: number, f: (u: number) => HandPose[]) => { const n = Math.max(1, Math.round(sec * hz)); for (let i = 0; i <= n; i++) { const h = b.step(f(i / n)); x.onTracking({ hands: h, isNew: true, now: b.now(), dt: 0 }); } };
   const make = (xa: number, xb: number, y: number) => {
     const p = (u: number, pinch: number): HandPose[] => [{ side: 'left', anchor: 'pinch', x: 0.8 + (xa - 0.8) * u, y, pinch, size: 0.22 }, { side: 'right', anchor: 'pinch', x: 0.98 + (xb - 0.98) * u, y, pinch, size: 0.22 }];
     go(0.3, () => p(0, 0)); go(0.3, () => p(0, 1)); go(0.7, (u) => p(u, 1)); go(0.2, () => p(1, 1)); go(0.3, () => p(1, 0)); go(0.6, () => []); notes.length = 0;
@@ -35,9 +32,4 @@ describe('Air Strings, do gesto ao som', () => {
     grab(); l.go(0.6, () => []); expect(l.x.strings).toHaveLength(1); s.a.y = s.b.y = ey; const dx = mx - (s.a.x + s.b.x) / 2; s.a.x += dx; s.b.x += dx;
     grab(); l.go(0.3, () => P(ASPECT / 2, 0.95, 0)); expect(l.x.strings).toHaveLength(0);
   });
-});
-describe('Referencial da cabeça', () => {
-  const at = (o: object) => { const f = syntheticFace({ x: 0.9, y: 0.5, size: 0.3, yaw: 0, pitch: 0, mouth: 0, ...o }, ASPECT), s = new Float32Array(f.length); toScene(f, ASPECT, s); const h = headFrame(s); return { h, e: expression(s, h) }; };
-  it('de frente fica perto de zero e gira com a cabeça', () => { const a = at({}).h; expect(Math.abs(a.yaw)).toBeLessThan(2); expect(Math.abs(a.pitch)).toBeLessThan(4); expect(Math.abs(Math.abs(at({ yaw: 0.5 }).h.yaw) - 28.6)).toBeLessThan(3); });
-  it('mede a abertura da boca', () => expect(at({ mouth: 1 }).e.mouthOpen).toBeGreaterThan(at({}).e.mouthOpen + 0.4));
 });

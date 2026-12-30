@@ -1,5 +1,4 @@
 import type { ExperienceId, RawHand, VisionFrame } from '../types';
-import { syntheticFace } from './syntheticFace';
 import { syntheticHand, type HandPose } from './syntheticHand';
 
 type Key = readonly [number, number];
@@ -32,21 +31,30 @@ function objects(t: number): HandPose[] {
   const g = track(t, [7.2, 0], [7.5, 1], [9.2, 1], [9.35, 0]);
   return [{ side: 'right', anchor: 'pinch', x: track(t, [7.5, CX + 0.12], [8.4, CX - 0.28], [9.4, CX + 0.36]), y: track(t, [7.5, 0.46], [8.4, 0.36], [9.4, 0.5]), pinch: g, roll: track(t, [7.6, -0.5], [8.6, 0.5], [9.4, -0.6]), size: 0.24 }];
 }
-function anatomy(t: number): HandPose[] {
-  const drag = track(t, [6.2, 0], [6.5, 1], [8.4, 1], [8.6, 0]);
-  return [
-    { side: 'left', x: 0.36, y: 0.5 + 0.03 * Math.sin(t * 1.3), size: 0.24, roll: 0.12 + 0.2 * Math.sin(t * 0.9), curl: 0.32 + 0.32 * Math.sin(t * 1.1 - 1) },
-    t < 5.8 ? { side: 'right', x: 1.42, y: 0.5, size: 0.24, roll: -0.12 - 0.16 * Math.sin(t * 0.8) } : { side: 'right', anchor: 'pinch', x: track(t, [6.5, 0.74], [8.3, 1.46]), y: track(t, [6.5, 0.16], [8.3, 0.52]), size: 0.22, pinch: drag, roll: -0.3 },
-  ];
+/** Quatro atos, um por ferramenta: construir, esculpir, partículas e mecanismos. */
+function genesis(t: number, act: number): HandPose[] {
+  const L = (o: Partial<HandPose>): HandPose => ({ side: 'left', x: 0.34, y: 0.7, size: 0.22, roll: 0.25, ...o }), R = (o: Partial<HandPose>): HandPose => ({ side: 'right', x: DEMO_ASPECT - 0.34, y: 0.7, size: 0.22, roll: -0.25, ...o });
+  if (act === 0) {
+    const p = track(t, [0.6, 0], [0.9, 1], [4.2, 1], [4.4, 0]), g = track(t, [0.9, 0.06], [2.4, 0.3], [3.4, 0.2], [4.2, 0.24]), a = track(t, [2.2, 0], [3.4, 0.5], [4.2, 0]);
+    if (t < 5) return [L({ anchor: 'pinch', x: CX - g * Math.cos(a), y: 0.36 - g * Math.sin(a), pinch: p }), R({ anchor: 'pinch', x: CX + g * Math.cos(a), y: 0.36 + g * Math.sin(a), pinch: p })];
+    return [R({ anchor: 'pinch', x: track(t, [5.8, CX], [8, CX + 0.12], [10, CX + 0.02]), y: track(t, [5.8, 0.36], [8, 0.3], [10, 0.46]), pinch: track(t, [5.6, 0], [5.9, 1], [10.3, 1], [10.6, 0]) })];
+  }
+  if (act === 1) {
+    const k = (t % 3) / 3, side = Math.floor(t / 3) % 2 ? 1 : -1;
+    return [R({ anchor: 'pinch', x: CX + side * track(k, [0.25, 0.13], [0.75, 0.3]), y: 0.42 - 0.1 * side, pinch: track(k, [0.12, 0], [0.22, 1], [0.8, 1], [0.9, 0]) })];
+  }
+  if (act === 2) {
+    const s = 0.5 + 0.5 * Math.sin(t * 0.8 - 1.4), fist = track(t, [7, 0], [7.6, 1], [9, 1], [9.4, 0]);
+    return [L({ x: CX - 0.26 - 0.2 * s, y: 0.5, curl: fist, roll: 0.3 * Math.sin(t) }), R({ x: CX + 0.26 + 0.2 * s, y: 0.5, curl: fist, roll: -0.3 * Math.sin(t) })];
+  }
+  return [L({ y: 0.8, curl: 0.2 + 0.1 * Math.sin(t) }), R({ y: 0.8, curl: 0.2 + 0.1 * Math.cos(t) })];
 }
-const LENGTH: Record<ExperienceId, number> = { 'air-strings': 17, 'holographic-objects': 11, 'biometric-vision': 13 };
+const LENGTH: Record<ExperienceId, number> = { 'air-strings': 17, 'holographic-objects': 11, genesis: 12 };
 
 /** Gera quadros no mesmo formato do motor de visão. `loop` muda a cada repetição. */
 export function demoFrame(id: ExperienceId, seconds: number, now: number): VisionFrame & { loop: number } {
   const len = LENGTH[id], loop = Math.floor(seconds / len), t = seconds - loop * len;
-  const poses = id === 'air-strings' ? strings(t) : id === 'holographic-objects' ? objects(t) : anatomy(t);
+  const poses = id === 'air-strings' ? strings(t) : id === 'holographic-objects' ? objects(t) : genesis(t, loop % 4);
   const hands: RawHand[] = poses.map((p) => syntheticHand(p, DEMO_ASPECT));
-  const bio = id === 'biometric-vision';
-  const face = bio ? syntheticFace({ x: CX, y: 0.47, size: 0.33, yaw: 0.5 * Math.sin(t * 0.7), pitch: 0.12 * Math.sin(t * 0.5), mouth: Math.max(0, Math.sin(t * 1.5 - 1)) * 0.8 }, DEMO_ASPECT) : null;
-  return { t: now, aspect: DEMO_ASPECT, hands, face, faceRan: bio, handMs: 0, faceMs: 0, loop };
+  return { t: now, aspect: DEMO_ASPECT, hands, handMs: 0, loop };
 }

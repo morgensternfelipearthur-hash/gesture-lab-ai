@@ -1,9 +1,9 @@
-import { FaceLandmarker, FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { loadModel } from './modelAssets';
 import type { RawHand } from '../../types';
 
 export type Delegate = 'GPU' | 'CPU';
-export interface DetectResult { hands: RawHand[]; face: Float32Array | null; faceRan: boolean; handMs: number; faceMs: number }
+export interface DetectResult { hands: RawHand[]; handMs: number }
 type Source = ImageBitmap | HTMLVideoElement;
 
 const pack = (l: { x: number; y: number; z: number }[]) => {
@@ -24,8 +24,7 @@ const fresh = (f: Files): Files => ({ ...f, wasmLoaderPath: `${f.wasmLoaderPath}
 export class Landmarkers {
   private last = 0;
   private constructor(
-    private files: Files, private base: string,
-    private hand: HandLandmarker, private faceModel: FaceLandmarker | null, readonly delegate: Delegate,
+    private hand: HandLandmarker, readonly delegate: Delegate,
   ) {}
 
   static async create(base: string, prefer: Delegate, moduleWasm: boolean): Promise<Landmarkers> {
@@ -44,7 +43,7 @@ export class Landmarkers {
       console.warn('GPU indisponível para inferência; usando CPU.', e);
       used = 'CPU'; hand = await make('CPU');
     }
-    return new Landmarkers(files, base, hand, null, used);
+    return new Landmarkers(hand, used);
   }
 
   /** Falha de compilação de shader só aparece no primeiro quadro: melhor descobrir aqui. */
@@ -54,29 +53,15 @@ export class Landmarkers {
     const b = await createImageBitmap(c); h.detectForVideo(b, 1); b.close();
   }
 
-  /** O modelo facial só é carregado quando a experiência precisa dele. Usa CPU por estabilidade (ver docs). */
-  async ensureFace(): Promise<void> {
-    this.faceModel ??= await FaceLandmarker.createFromOptions(fresh(this.files), {
-      baseOptions: { modelAssetBuffer: await loadModel(this.base, 'face_landmarker'), delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 1,
-    });
-  }
-
-  detect(src: Source, t: number, wantHands: boolean, wantFace: boolean): DetectResult {
+  detect(src: Source, t: number): DetectResult {
     const ts = (this.last = Math.max(this.last + 1, Math.round(t), 2));
     const t0 = performance.now();
-    let hands: RawHand[] = [];
-    if (wantHands) {
-      const r = this.hand.detectForVideo(src, ts);
-      hands = r.landmarks.map((l, i) => ({
+    const r = this.hand.detectForVideo(src, ts);
+    const hands: RawHand[] = r.landmarks.map((l, i) => ({
         // Com a imagem original (não espelhada) o rótulo do modelo já corresponde à mão real do usuário.
         side: r.handedness[i][0].categoryName === 'Right' ? 'right' : 'left', score: r.handedness[i][0].score, lm: pack(l),
       }));
-    }
-    const t1 = performance.now();
-    let face: Float32Array | null = null;
-    const faceRan = wantFace && !!this.faceModel;
-    if (faceRan) { const f = this.faceModel!.detectForVideo(src, ts).faceLandmarks[0]; if (f) face = pack(f); }
-    return { hands, face, faceRan, handMs: t1 - t0, faceMs: performance.now() - t1 };
+    return { hands, handMs: performance.now() - t0 };
   }
-  close(): void { this.hand.close(); this.faceModel?.close(); }
+  close(): void { this.hand.close(); }
 }

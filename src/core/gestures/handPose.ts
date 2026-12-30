@@ -1,5 +1,5 @@
 import type { TrackedHand } from '../../types';
-import { clamp, cross, invLerp, norm3, quatFromBasis, sub3, type Quat } from '../../utils/math';
+import { cross, invLerp, norm3, quatFromBasis, sub3, type Quat } from '../../utils/math';
 import { FINGERS } from '../tracking/handTopology';
 
 const at = (p: Float32Array, i: number) => [p[i * 3], -p[i * 3 + 1], -p[i * 3 + 2]];
@@ -36,10 +36,4 @@ export const palmRoll = (p: Float32Array) => Math.atan2(p[27] - p[0], -(p[28] - 
 export function fingerSpread(p: Float32Array): number {
   const a = Math.atan2(p[25] - p[16], p[24] - p[15]), b = Math.atan2(p[61] - p[52], p[60] - p[51]);
   return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * 180 / Math.PI;
-}
-
-/** Ângulo interno em uma articulação, em graus (180 = esticado). Estimativa a partir de pontos 2D + z relativo. */
-export function jointAngle(p: Float32Array, a: number, b: number, c: number): number {
-  const u = norm3(sub3(at(p, a), at(p, b))), v = norm3(sub3(at(p, c), at(p, b)));
-  return Math.acos(clamp(u[0] * v[0] + u[1] * v[1] + u[2] * v[2], -1, 1)) * 180 / Math.PI;
 }

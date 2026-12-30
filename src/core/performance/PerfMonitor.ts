@@ -11,30 +11,30 @@ class Ring {
 
 export interface PerfSnapshot {
   fps: number; frameP95: number; workMs: number;
-  inferenceFps: number; handMs: number; faceMs: number;
+  inferenceFps: number; handMs: number;
   /** Captura do quadro até o desenho que usa seu resultado. null sem câmera. */
   latencyMs: number | null; latencyP95: number | null;
 }
 
 export class PerfMonitor {
   private frame = new Ring(90); private work = new Ring(90); private lat = new Ring(60);
-  private hand = new Ring(30); private face = new Ring(30); private infer = new Ring(30);
+  private hand = new Ring(30); private infer = new Ring(30);
   private lastFrame = 0; private lastInfer = 0;
 
   tick(now: number): void { if (this.lastFrame) { const d = now - this.lastFrame; if (d < 1000) this.frame.push(d); } this.lastFrame = now; }
   workTime(ms: number): void { this.work.push(ms); }
-  inference(now: number, handMs: number, faceMs: number, faceRan: boolean): void {
+  inference(now: number, handMs: number): void {
     if (this.lastInfer && now - this.lastInfer < 1500) this.infer.push(now - this.lastInfer);
-    this.lastInfer = now; this.hand.push(handMs); if (faceRan) this.face.push(faceMs);
+    this.lastInfer = now; this.hand.push(handMs);
   }
   latency(ms: number): void { this.lat.push(ms); }
-  reset(): void { for (const r of [this.frame, this.work, this.lat, this.hand, this.face, this.infer]) r.clear(); this.lastFrame = this.lastInfer = 0; }
+  reset(): void { for (const r of [this.frame, this.work, this.lat, this.hand, this.infer]) r.clear(); this.lastFrame = this.lastInfer = 0; }
 
   snapshot(): PerfSnapshot {
     const f = this.frame.mean(), i = this.infer.mean();
     return {
       fps: f ? 1000 / f : 0, frameP95: this.frame.quantile(0.95), workMs: this.work.mean(),
-      inferenceFps: i ? 1000 / i : 0, handMs: this.hand.mean(), faceMs: this.face.mean(),
+      inferenceFps: i ? 1000 / i : 0, handMs: this.hand.mean(),
       latencyMs: this.lat.size ? this.lat.quantile(0.5) : null, latencyP95: this.lat.size ? this.lat.quantile(0.95) : null,
     };
   }
